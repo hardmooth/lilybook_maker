@@ -208,3 +208,15 @@ def test_invalid_score_fails_and_leaves_no_pdf( minimal_book):
     assert "alle_meine_entchen.ly:2" in result.stdout
     assert "error" in result.stdout
     assert not (minimal_book / (SCORE + ".pdf")).exists()
+
+
+def test_repeat_signs_find_a_font( minimal_book):
+    # the songbook liederbuch_advent_weihnachten prints U+1D106 and U+1D107 in FreeSerif
+    score = minimal_book / "scores" / "repeat_signs.ly"
+    score.write_text( '\\version "2.24.0"\n{ c1 }\n'
+                      '\\markup \\override #\'(font-name . "FreeSerif") { \\char ##x1D106 Refrain \\char ##x1D107 }\n')
+
+    result = run_container( minimal_book, os.path.join( "scores", "repeat_signs.pdf"))
+
+    assert_ok( result)
+    assert "no glyph" not in result.stdout

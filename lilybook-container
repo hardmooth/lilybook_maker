@@ -14,7 +14,8 @@
 # Environment:
 #   LILYBOOK_ENGINE   podman or docker (default: podman if installed, otherwise docker)
 #   LILYBOOK_IMAGE    image name (default: lilybook)
-# The image is built from the Containerfile next to this script on the first run.
+# The image is built from the Containerfile next to this script on the first run, and again whenever
+# the Containerfile, lilybook or lilybook.mk changed.
 
 set -euo pipefail
 
@@ -37,7 +38,8 @@ Builds the book in the current directory inside a container (podman or docker).
 
 options:
   --help, -h          show this help
-  --rebuild           rebuild the container image first, e.g. after a git pull
+  --rebuild           rebuild the container image first (it is rebuilt by itself when the
+                      Containerfile, lilybook or lilybook.mk changed)
 
 targets:
 USAGE
@@ -66,8 +68,16 @@ fi
 rebuild=0
 if [ "${1:-}" = "--rebuild" ]; then rebuild=1; shift; fi
 
-if [ "$rebuild" = 1 ] || ! "$ENGINE" image inspect "$IMAGE" >/dev/null 2>&1; then
-    "$ENGINE" build -t "$IMAGE" -f "$MAKER_DIR/Containerfile" "$MAKER_DIR"
+# The image keeps a copy of lilybook and lilybook.mk and the packages of the Containerfile. Its label
+# lilybook.source holds a checksum of these files, so a git pull of this repository rebuilds it.
+source_id=$(cat "$MAKER_DIR/Containerfile" "$MAKER_DIR/lilybook" "$MAKER_DIR/lilybook.mk" | sha256sum | cut -c1-16)
+labels=$("$ENGINE" image inspect --format '{{json .Config.Labels}}' "$IMAGE" 2>/dev/null || true)
+if [ "$rebuild" = 0 ] && [ -n "$labels" ] && [[ "$labels" != *"$source_id"* ]]; then
+    echo "lilybook-container: Containerfile, lilybook or lilybook.mk changed since the image was built, rebuilding it" >&2
+    rebuild=1
+fi
+if [ "$rebuild" = 1 ] || [ -z "$labels" ]; then
+    "$ENGINE" build -t "$IMAGE" --label "lilybook.source=$source_id" -f "$MAKER_DIR/Containerfile" "$MAKER_DIR"
 fi
 
 # the files written into the book directory must belong to the calling user
