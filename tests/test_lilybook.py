@@ -191,6 +191,21 @@ def test_changed_included_ly_file_discards_cached_snippets( minimal_book):
     assert all( snippet_dirs_after[name] > mtime for name, mtime in snippet_dirs_before.items() if name in snippet_dirs_after)
 
 
+def test_changed_toolchain_discards_cached_snippets( minimal_book, tmp_path):
+    # a snippet rendered while a font was missing lacks its glyphs, so new fonts or a new lilypond need new snippets
+    assert_ok( run_lilybook( minimal_book))
+    other_lilypond = tmp_path / "lilypond"
+    other_lilypond.write_text( '#!/bin/sh\n[ "$1" = --version ] && echo "GNU LilyPond 99.0.0" || exec lilypond "$@"\n')
+    other_lilypond.chmod( 0o755)
+
+    result = run_lilybook( minimal_book, "LILYPOND=" + str( other_lilypond))
+
+    assert_ok( result)
+    assert "discarding cached snippets" in result.stdout
+    assert "lilypond-book" in result.stdout
+    assert "discarding cached snippets" not in run_lilybook( minimal_book, "LILYPOND=" + str( other_lilypond)).stdout
+
+
 def test_changed_tex_include_reruns_the_build( minimal_book):
     assert_ok( run_lilybook( minimal_book))
     preamble = minimal_book / "inc" / "preamble.tex"
