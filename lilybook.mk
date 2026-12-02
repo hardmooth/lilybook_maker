@@ -99,7 +99,7 @@ BOOKLET_PAPER       ?= a4paper
 # ------------------------------------------------------------------------------------------------
 # targets
 
-.PHONY: pdf booklet scores check check-tools check-packages check-encoding check-book gitshort full clean help
+.PHONY: pdf booklet scores check check-tools check-packages check-encoding check-book gitshort full clean help FORCE
 
 pdf: $(BOOK).pdf                     ## build $(BOOK).pdf (default)
 
@@ -156,8 +156,16 @@ gitshort:
 	    (git rev-parse --short HEAD 2>/dev/null || echo unknown) > _gitshort; echo "==       _gitshort: $$(cat _gitshort)"; fi
 
 # --- lilypond-book ------------------------------------------------------------------------------
-$(OUT)/.ly-includes.stamp: $(LY_INCLUDED) | $(OUT)
-	@if ls $(OUT)/[0-9a-f][0-9a-f] >/dev/null 2>&1; then echo "==       included .ly files changed - discarding cached snippets"; rm -rf $(OUT)/[0-9a-f][0-9a-f]; fi
+# The cached snippets also depend on the lilypond version and the installed fonts: a font that was missing
+# leaves a snippet without its glyphs. The file changes only when the toolchain does.
+$(OUT)/.toolchain: FORCE | $(OUT)
+	@{ $(LILYPOND) --version 2>/dev/null | head -n 1; fc-list 2>/dev/null | sort | cksum; } > $@.new
+	@if cmp -s $@.new $@; then rm $@.new; else mv $@.new $@; fi
+
+FORCE:
+
+$(OUT)/.ly-includes.stamp: $(LY_INCLUDED) $(OUT)/.toolchain | $(OUT)
+	@if ls $(OUT)/[0-9a-f][0-9a-f] >/dev/null 2>&1; then echo "==       included .ly files, lilypond or fonts changed - discarding cached snippets"; rm -rf $(OUT)/[0-9a-f][0-9a-f]; fi
 	@touch $@
 
 # lilypond-book runs LaTeX on the preamble to detect the text width. It searches only the directory
