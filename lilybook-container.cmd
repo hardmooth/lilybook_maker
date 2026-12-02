@@ -17,7 +17,8 @@
 :: The Podman machine has to be running for every build.
 ::
 :: Set LILYBOOK_ENGINE=docker to use docker instead of podman.
-:: The image is built from the Containerfile next to this file on the first run.
+:: The image is built from the Containerfile next to this file on the first run, and again whenever
+:: the Containerfile, lilybook or lilybook.mk changed.
 @echo off
 setlocal
 if "%LILYBOOK_ENGINE%"=="" set LILYBOOK_ENGINE=podman
@@ -35,15 +36,35 @@ if "%~1"=="--rebuild" (
 )
 
 :run
+:: The image keeps a copy of lilybook and lilybook.mk and the packages of the Containerfile. Its label
+:: lilybook.source holds the checksums of these files, so a git pull of this repository rebuilds it.
+set SOURCE=
+for %%F in (Containerfile lilybook lilybook.mk) do call :checksum "%~dp0%%F"
+if "%SOURCE%"=="" (
+    echo lilybook-container: certutil could not compute the checksums of Containerfile, lilybook and lilybook.mk
+    exit /b 2
+)
+set SOURCE=%SOURCE: =%
 if "%REBUILD%"=="1" goto build
 %LILYBOOK_ENGINE% image inspect %LILYBOOK_IMAGE% >nul 2>nul
+if errorlevel 1 goto build
+%LILYBOOK_ENGINE% image inspect --format "{{json .Config.Labels}}" %LILYBOOK_IMAGE% 2>nul | findstr /c:"%SOURCE%" >nul
 if not errorlevel 1 goto start
+echo lilybook-container: Containerfile, lilybook or lilybook.mk changed since the image was built, rebuilding it
 :build
-%LILYBOOK_ENGINE% build -t %LILYBOOK_IMAGE% -f "%~dp0Containerfile" "%~dp0."
+%LILYBOOK_ENGINE% build -t %LILYBOOK_IMAGE% --label lilybook.source=%SOURCE% -f "%~dp0Containerfile" "%~dp0."
 if errorlevel 1 exit /b 1
 :start
 %LILYBOOK_ENGINE% run --rm -v "%cd%":/book %LILYBOOK_IMAGE% %ARGS%
 exit /b %errorlevel%
+
+:: appends the MD5 checksum of file %1 to SOURCE. certutil prints it on its second line.
+:checksum
+for /f "skip=1 delims=" %%H in ('certutil -hashfile %1 MD5') do (
+    set "SOURCE=%SOURCE%%%H"
+    goto :eof
+)
+goto :eof
 
 :: the target list repeats the "##" comments of lilybook.mk
 :usage
@@ -53,7 +74,8 @@ echo Builds the book in the current directory inside a container (podman or dock
 echo.
 echo options:
 echo   --help, -h          show this help
-echo   --rebuild           rebuild the container image first, e.g. after a git pull
+echo   --rebuild           rebuild the container image first (it is rebuilt by itself when the
+echo                       Containerfile, lilybook or lilybook.mk changed)
 echo.
 echo targets:
 echo   pdf                 build ^<book^>.pdf (default)

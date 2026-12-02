@@ -115,11 +115,16 @@ directory, on Windows from CMD or PowerShell:
     lilybook-container                # builds <book>.pdf
     lilybook-container booklet
     lilybook-container scores/my_song.pdf    # one score
-    lilybook-container --rebuild      # rebuilds the image first, e.g. after a git pull
+    lilybook-container --rebuild      # rebuilds the image first
     lilybook-container --help         # lists all targets, variables and options
 
 The first run builds the image `lilybook` from the `Containerfile`. The image installs TeX Live
 including `texlive-fonts-extra`, so that build downloads several gigabytes.
+
+The image contains a copy of `lilybook` and `lilybook.mk`. The label `lilybook.source` of the image
+holds a checksum of these two files and the `Containerfile`. When one of them differs from the label,
+for example after a `git pull` of this repository, the wrapper rebuilds the image before the build.
+The rebuild reuses the cached TeX Live layer unless the package list in the `Containerfile` changed.
 
 The wrapper mounts the current directory as `/book` and runs `lilybook` there. On Linux the
 generated files belong to the calling user.
