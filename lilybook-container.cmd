@@ -79,6 +79,7 @@ echo                       Containerfile, lilybook or lilybook.mk changed)
 echo.
 echo targets:
 echo   pdf                 build ^<book^>.pdf (default)
+echo   a4                  build ^<book^>-a4.pdf: one page per portrait A4 sheet (also: --a4)
 echo   booklet             build ^<book^>-booklet.pdf: 2 pages per sheet in booklet order (print duplex, flip on short edge)
 echo   scores              build a PDF next to every single score
 echo   full                clean and rebuild everything

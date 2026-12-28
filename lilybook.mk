@@ -5,6 +5,7 @@
 #
 #   lilybook            same as `lilybook pdf`
 #   lilybook pdf        build <book>.pdf (incremental)
+#   lilybook a4         additionally build <book>-a4.pdf (one page per A4 sheet)
 #   lilybook booklet    additionally build <book>-booklet.pdf (2 pages per sheet in booklet order)
 #   lilybook scores     build a PDF for every single score in the include directories
 #   lilybook check      check tools, LaTeX packages, file encodings and run the book's check.py
@@ -19,7 +20,7 @@
 #   STRICT=1  fail on LaTeX errors (default: keep going and report them, like `latexmk -f`)
 #
 # Requirements: GNU make, bash, lilypond, lilypond-book, latexmk, pdflatex (TeX Live or MiKTeX),
-#               LaTeX package pdfpages for booklets, python3 for a book's check.py.
+#               LaTeX package pdfpages for A4 and booklets, python3 for a book's check.py.
 #               On Windows run it inside WSL.
 
 THIS_MAKEFILE := $(abspath $(lastword $(MAKEFILE_LIST)))
@@ -99,9 +100,11 @@ BOOKLET_PAPER       ?= a4paper
 # ------------------------------------------------------------------------------------------------
 # targets
 
-.PHONY: pdf booklet scores check check-tools check-packages check-encoding check-book gitshort full clean help FORCE
+.PHONY: pdf a4 booklet scores check check-tools check-packages check-encoding check-book gitshort full clean help FORCE
 
 pdf: $(BOOK).pdf                     ## build $(BOOK).pdf (default)
+
+a4: $(BOOK)-a4.pdf                   ## build $(BOOK)-a4.pdf: one page per portrait A4 sheet (also: --a4)
 
 booklet: $(BOOK)-booklet.pdf         ## build $(BOOK)-booklet.pdf: 2 pages per sheet in booklet order (print duplex, flip on short edge)
 
@@ -112,10 +115,10 @@ full:                                ## clean and rebuild everything
 	$(MAKE) -f $(THIS_MAKEFILE) --no-print-directory pdf
 
 clean:                               ## remove $(OUT)/ and the generated PDFs
-	rm -rf $(OUT) $(if $(BOOK),$(BOOK).pdf $(BOOK)-booklet.pdf) $(LY_SCORES:.ly=.pdf)
+	rm -rf $(OUT) $(if $(BOOK),$(BOOK).pdf $(BOOK)-a4.pdf $(BOOK)-booklet.pdf) $(LY_SCORES:.ly=.pdf)
 
 help:                                ## show this help
-	@sed -n 's/^\([a-z-]*\):.*## \(.*\)/  \1\t\2/p' $(THIS_MAKEFILE) | expand -t 12
+	@sed -n 's/^\([a-z0-9-]*\):.*## \(.*\)/  \1\t\2/p' $(THIS_MAKEFILE) | expand -t 12
 	@echo
 	@echo "book: $(BOOK)   lytex: $(LYTEX)   includes: $(INCLUDE_DIRS)   out: $(OUT)"
 
@@ -191,15 +194,19 @@ $(BOOK).pdf: $(OUT)/$(BOOK).pdf
 	@cp $< $@
 	@echo "==       written $@ ($$(du -h $@ | cut -f1)$$(command -v pdfinfo >/dev/null && pdfinfo $@ | awk '/^Pages:/{print ", " $$2 " pages"}'))"
 
-# --- booklet (pdfpages) -------------------------------------------------------------------------
+# --- print formats (pdfpages) -------------------------------------------------------------------
+$(OUT)/$(BOOK)-a4.tex: $(BOOK).pdf | $(OUT)
+	@printf '%s\n' '\documentclass[a4paper]{article}' '\usepackage{geometry}' '\usepackage{pdfpages}' '\pagestyle{empty}' '\begin{document}' \
+	               '\includepdf[pages=-]{$(abspath $(BOOK).pdf)}' '\end{document}' > $@
+
 $(OUT)/$(BOOK)-booklet.tex: $(BOOK).pdf | $(OUT)
 	@printf '%s\n' '\documentclass[$(BOOKLET_PAPER),landscape]{article}' '\usepackage{pdfpages}' '\pagestyle{empty}' '\begin{document}' \
 	               '\includepdf[pages=-,booklet]{$(abspath $(BOOK).pdf)}' '\end{document}' > $@
 
-$(BOOK)-booklet.pdf: $(OUT)/$(BOOK)-booklet.tex
-	@echo "==       pdflatex $(BOOK)-booklet.tex"
-	@cd $(OUT) && $(PDFLATEX) -interaction=nonstopmode -halt-on-error $(BOOK)-booklet.tex >/dev/null || { grep -A2 '^!' $(BOOK)-booklet.log; exit 1; }
-	@cp $(OUT)/$(BOOK)-booklet.pdf $@
+$(BOOK)-a4.pdf $(BOOK)-booklet.pdf: %.pdf: $(OUT)/%.tex
+	@echo "==       pdflatex $*.tex"
+	@cd $(OUT) && $(PDFLATEX) -interaction=nonstopmode -halt-on-error $*.tex >/dev/null || { grep -A2 '^!' $*.log; exit 1; }
+	@cp $(OUT)/$@ $@
 	@echo "==       written $@"
 
 # --- single scores ------------------------------------------------------------------------------

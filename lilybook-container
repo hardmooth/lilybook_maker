@@ -43,7 +43,7 @@ options:
 
 targets:
 USAGE
-    sed -n 's/^\([a-z-]*\):.*## \(.*\)/  \1\t\2/p' "$MAKER_DIR/lilybook.mk" \
+    sed -n 's/^\([a-z0-9-]*\):.*## \(.*\)/  \1\t\2/p' "$MAKER_DIR/lilybook.mk" \
         | sed 's/\$(BOOK)/<book>/g; s/\$(OUT)/out/g' | expand -t 22
     cat <<'USAGE'
   scores/<song>.pdf   build one score from scores/<song>.ly with lilypond alone

@@ -29,6 +29,7 @@ def test_help_shows_detected_book_and_include_dirs( minimal_book):
     result = run_lilybook( minimal_book, "help")
 
     assert_ok( result)
+    assert "a4" in result.stdout
     assert "book: minimal_book" in result.stdout
     assert "includes: inc scores ." in result.stdout
 
@@ -219,6 +220,38 @@ def test_changed_tex_include_reruns_the_build( minimal_book):
 
 # ------------------------------------------------------------------------------------------------
 # targets and variables
+
+@requires_pdfpages
+def test_a4_adds_one_portrait_sheet_per_page( tmp_path):
+    from pypdf import PdfReader
+
+    # An odd page count catches padding or rearrangement for booklet printing.
+    (tmp_path / "sample.lytex").write_text( r"""\documentclass[a5paper]{article}
+\usepackage{geometry}
+\pagestyle{empty}
+\begin{document}
+First\newpage Second\newpage Third
+\end{document}
+""")
+    original = tmp_path / "sample.pdf"
+    a4 = tmp_path / "sample-a4.pdf"
+    assert_ok( run_lilybook( tmp_path))
+    assert not a4.exists()
+    before = original.read_bytes()
+
+    assert_ok( run_lilybook( tmp_path, "--a4"))
+    assert original.read_bytes() == before
+    pages = pdf_pages( a4)
+    assert len( pages) == 3
+    assert all( (w, h) == pytest.approx( (595.28, 841.89), abs = 0.1) for w, h in pages)
+    assert [ page.extract_text().strip() for page in PdfReader( str( a4)).pages] == [ "First", "Second", "Third"]
+
+    result = run_lilybook( tmp_path, "a4")
+    assert_ok( result)
+    assert "pdflatex" not in result.stdout
+    assert_ok( run_lilybook( tmp_path, "clean"))
+    assert not a4.exists()
+
 
 @requires_pdfpages
 def test_booklet_target_writes_landscape_sheets_with_two_pages_each( minimal_book):
