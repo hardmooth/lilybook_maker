@@ -19,5 +19,12 @@ if ! command -v make >/dev/null; then
     exit 2
 fi
 
-make -f "$MAKER_DIR/lilybook.mk" --no-print-directory "$@" 2>&1 | tee lilybook.log
+# Accept --a4 alongside make targets and variable assignments.
+args=(-f "$MAKER_DIR/lilybook.mk" --no-print-directory)
+for arg in "$@"; do
+    if [[ "$arg" == --a4 ]]; then arg=a4; fi
+    args+=("$arg")
+done
+
+make "${args[@]}" 2>&1 | tee lilybook.log
 exit "${PIPESTATUS[0]}"

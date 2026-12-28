@@ -16,6 +16,7 @@ Books built with it:
 Inside a book directory (next to the `.lytex` file):
 
     lilybook            # builds <book>.pdf (same as: lilybook pdf)
+    lilybook a4         # additionally <book>-a4.pdf: one page per portrait A4 sheet (also: lilybook --a4)
     lilybook booklet    # additionally <book>-booklet.pdf: 2 pages per sheet in booklet order
                         #   (A5 book -> A4 landscape; print duplex, flip on short edge, fold, staple)
     lilybook scores     # a PDF next to every single score
@@ -24,6 +25,9 @@ Inside a book directory (next to the `.lytex` file):
     lilybook full       # clean + pdf
     lilybook clean      # removes out/ and the generated PDFs
     lilybook help       # lists the targets and what was detected
+
+The A4 copy scales each original page to fit, keeping its proportions and reading order.
+To generate both print formats in one build, run `lilybook a4 booklet`.
 
 Builds are incremental: unchanged scores are not recompiled. Changes in included Lilypond files
 (`default.ly`, `LY-include.ly`, ...) discard the snippet cache automatically, since lilypond-book
